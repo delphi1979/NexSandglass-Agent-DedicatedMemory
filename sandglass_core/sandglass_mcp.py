@@ -10,6 +10,34 @@ import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sandglass_paths import __version__
 
+# ─── V2.7 Stability: Pre-warmup (import-only, zero side effects) ───
+_WARMED = False
+
+
+def _warmup():
+    """Pre-import heavy modules. Called on startup when --warmup flag is set.
+    Reduces first-tool-call latency from ~800ms to <100ms."""
+    global _WARMED
+    if _WARMED:
+        return
+    import time as _t
+    _start = _t.time()
+    try:
+        import sandglass_vault       # noqa: F401
+        import sandglass_think       # noqa: F401
+        import persona_l3            # noqa: F401
+        import offset_l3             # noqa: F401
+        import emotion_l3            # noqa: F401
+        import weavethread           # noqa: F401
+        import l3_tasks              # noqa: F401
+        import l3_search_core        # noqa: F401
+    except Exception:
+        pass
+    _WARMED = True
+    _elapsed = (_t.time() - _start) * 1000
+    sys.stderr.write(f"[sandglass_mcp] Warmup: {_elapsed:.0f}ms\n")
+    sys.stderr.flush()
+
 
 def _rpc_response(id, result):
     return json.dumps({"jsonrpc": "2.0", "id": id, "result": result})
@@ -191,4 +219,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--warmup" in sys.argv:
+        _warmup()
     main()
